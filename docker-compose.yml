@@ -1,0 +1,47 @@
+﻿services:
+  database:
+    image: gvenzl/oracle-free:slim
+    container_name: gastro-db
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: syspassword123
+      APP_USER: GASTRO_ADMIN
+      APP_USER_PASSWORD: gastro123
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+      - ./database/init.sql:/container-entrypoint-initdb.d/01_init.sql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: gastro-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    environment:
+      DB_USER: GASTRO_ADMIN
+      DB_PASSWORD: gastro123
+      DB_DSN: database:1521/FREEPDB1
+    depends_on:
+      database:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: gastro-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  oracle_data:

@@ -167,3 +167,238 @@ INSERT INTO Zamowienie_Item (zamowienie_id, pozycja_id, ilosc, cena_chwilowa) VA
 INSERT INTO Zamowienie_Item (zamowienie_id, pozycja_id, ilosc, cena_chwilowa) VALUES (1, 2, 1, 39.00);
 
 COMMIT;
+
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = GASTRO_ADMIN;
+
+CREATE OR REPLACE VIEW v_aktywne_zamowienia AS
+SELECT
+    z.id_zamowienia,
+    s.nazwa AS strefa,
+    st.id_stolika,
+    k.imie || ' ' || k.nazwisko AS klient,
+    p.imie || ' ' || p.nazwisko AS kelner,
+    z.data_otwarcia,
+    z.kwota_total
+FROM Zamowienie z
+         JOIN Rezerwacja r ON z.rezerwacja_id = r.id_rezerwacji
+         JOIN Stolik st ON r.stolik_id = st.id_stolika
+         JOIN Strefa s ON st.strefa_id = s.id_strefy
+         JOIN Klient k ON r.klient_id = k.id_klienta
+         JOIN Pracownik p ON z.pracownik_id = p.id_pracownika
+WHERE z.data_zamkniecia IS NULL;
+
+CREATE OR REPLACE VIEW v_stan_magazynu AS
+SELECT
+    id_skladnika,
+    nazwa,
+    stan_magazynowy,
+    jednostka,
+    CASE
+        WHEN stan_magazynowy < 2 THEN 'NISKI STAN'
+        ELSE 'OK'
+        END AS status_zapasu
+FROM Skladnik;
+
+CREATE OR REPLACE TRIGGER trg_blokada_zamknietego
+BEFORE INSERT OR UPDATE OR DELETE ON Zamowienie_Item
+    FOR EACH ROW
+DECLARE
+v_data_zamkniecia TIMESTAMP;
+    v_zamowienie_id NUMBER;
+BEGIN
+    IF DELETING THEN
+        v_zamowienie_id := :OLD.zamowienie_id;
+ELSE
+        v_zamowienie_id := :NEW.zamowienie_id;
+END IF;
+
+SELECT data_zamkniecia INTO v_data_zamkniecia
+FROM Zamowienie
+WHERE id_zamowienia = v_zamowienie_id;
+
+IF v_data_zamkniecia IS NOT NULL THEN
+        RAISE_APPLICATION_ERROR(-20001, 'Nie mozna modyfikowac pozycji zamknietego zamowienia.');
+END IF;
+END;
+/
+
+CREATE OR REPLACE TRIGGER trg_aktualizuj_kwote
+AFTER INSERT OR UPDATE OR DELETE ON Zamowienie_Item
+BEGIN
+UPDATE Zamowienie z
+SET z.kwota_total = NVL((
+                            SELECT SUM(zi.ilosc * zi.cena_chwilowa)
+                            FROM Zamowienie_Item zi
+                            WHERE zi.zamowienie_id = z.id_zamowienia
+                        ), 0)
+WHERE z.data_zamkniecia IS NULL;
+END;
+/
+
+CREATE OR REPLACE PACKAGE pkg_gastro_flow AS
+    PROCEDURE utworz_rezerwacje(
+        p_stolik_id IN NUMBER,
+        p_klient_id IN NUMBER,
+        p_data_od IN TIMESTAMP,
+        p_data_do IN TIMESTAMP
+    );
+
+    PROCEDURE otworz_zamowienie(
+        p_rezerwacja_id IN NUMBER,
+        p_pracownik_id IN NUMBER
+    );
+
+    PROCEDURE dodaj_pozycje(
+        p_zamowienie_id IN NUMBER,
+        p_pozycja_id IN NUMBER,
+        p_ilosc IN NUMBER
+    );
+
+    PROCEDURE zamknij_zamowienie(
+        p_zamowienie_id IN NUMBER
+    );
+
+    FUNCTION oblicz_utarg_dnia(
+        p_data IN DATE
+    ) RETURN NUMBER;
+END pkg_gastro_flow;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_gastro_flow AS
+
+    PROCEDURE utworz_rezerwacje(
+        p_stolik_id IN NUMBER,
+        p_klient_id IN NUMBER,
+        p_data_od IN TIMESTAMP,
+        p_data_do IN TIMESTAMP
+    ) IS
+        v_kolizje NUMBER := 0;
+BEGIN
+        IF p_data_do <= p_data_od THEN
+            RAISE_APPLICATION_ERROR(-20002, 'Data zakonczenia musi byc pozniejsza niz rozpoczecia.');
+END IF;
+
+SELECT COUNT(*) INTO v_kolizje
+FROM Rezerwacja
+WHERE stolik_id = p_stolik_id
+  AND status IN ('OCZEKUJACA', 'POTWIERDZONA')
+  AND (p_data_od < data_do AND p_data_do > data_od);
+
+IF v_kolizje > 0 THEN
+            RAISE_APPLICATION_ERROR(-20003, 'Stolik jest juz zarezerwowany w tym terminie.');
+END IF;
+
+INSERT INTO Rezerwacja (stolik_id, klient_id, data_od, data_do, status)
+VALUES (p_stolik_id, p_klient_id, p_data_od, p_data_do, 'POTWIERDZONA');
+
+UPDATE Stolik
+SET status = 'ZAREZERWOWANY'
+WHERE id_stolika = p_stolik_id AND status = 'WOLNY';
+
+COMMIT;
+END utworz_rezerwacje;
+
+    PROCEDURE otworz_zamowienie(
+        p_rezerwacja_id IN NUMBER,
+        p_pracownik_id IN NUMBER
+    ) IS
+        v_stolik_id NUMBER;
+        v_status VARCHAR2(25);
+BEGIN
+SELECT stolik_id, status INTO v_stolik_id, v_status
+FROM Rezerwacja
+WHERE id_rezerwacji = p_rezerwacja_id;
+
+IF v_status = 'ANULOWANA' THEN
+            RAISE_APPLICATION_ERROR(-20004, 'Nie mozna otworzyc zamowienia dla anulowanej rezerwacji.');
+END IF;
+
+INSERT INTO Zamowienie (rezerwacja_id, pracownik_id, data_otwarcia, kwota_total)
+VALUES (p_rezerwacja_id, p_pracownik_id, CURRENT_TIMESTAMP, 0);
+
+UPDATE Rezerwacja
+SET status = 'ZREALIZOWANA'
+WHERE id_rezerwacji = p_rezerwacja_id;
+
+UPDATE Stolik
+SET status = 'ZAJETY'
+WHERE id_stolika = v_stolik_id;
+
+COMMIT;
+END otworz_zamowienie;
+
+    PROCEDURE dodaj_pozycje(
+        p_zamowienie_id IN NUMBER,
+        p_pozycja_id IN NUMBER,
+        p_ilosc IN NUMBER
+    ) IS
+        v_cena NUMBER(8, 2);
+        v_stan NUMBER(10, 3);
+        v_wymagane NUMBER(10, 3);
+BEGIN
+SELECT cena INTO v_cena
+FROM Pozycja_Menu
+WHERE id_pozycji = p_pozycja_id;
+
+FOR r IN (
+            SELECT skladnik_id, ilosc_zuzywana
+            FROM Receptura
+            WHERE pozycja_id = p_pozycja_id
+        ) LOOP
+            v_wymagane := r.ilosc_zuzywana * p_ilosc;
+
+SELECT stan_magazynowy INTO v_stan
+FROM Skladnik
+WHERE id_skladnika = r.skladnik_id;
+
+IF v_stan < v_wymagane THEN
+                RAISE_APPLICATION_ERROR(-20005, 'Brak wystarczajacej ilosci skladnikow w magazynie.');
+END IF;
+
+UPDATE Skladnik
+SET stan_magazynowy = stan_magazynowy - v_wymagane
+WHERE id_skladnika = r.skladnik_id;
+END LOOP;
+
+INSERT INTO Zamowienie_Item (zamowienie_id, pozycja_id, ilosc, cena_chwilowa)
+VALUES (p_zamowienie_id, p_pozycja_id, p_ilosc, v_cena);
+
+COMMIT;
+END dodaj_pozycje;
+
+    PROCEDURE zamknij_zamowienie(
+        p_zamowienie_id IN NUMBER
+    ) IS
+        v_stolik_id NUMBER;
+BEGIN
+SELECT r.stolik_id INTO v_stolik_id
+FROM Zamowienie z
+         JOIN Rezerwacja r ON z.rezerwacja_id = r.id_rezerwacji
+WHERE z.id_zamowienia = p_zamowienie_id;
+
+UPDATE Zamowienie
+SET data_zamkniecia = CURRENT_TIMESTAMP
+WHERE id_zamowienia = p_zamowienie_id;
+
+UPDATE Stolik
+SET status = 'WOLNY'
+WHERE id_stolika = v_stolik_id;
+
+COMMIT;
+END zamknij_zamowienie;
+
+    FUNCTION oblicz_utarg_dnia(
+        p_data IN DATE
+    ) RETURN NUMBER IS
+        v_suma NUMBER(10, 2);
+BEGIN
+SELECT NVL(SUM(kwota_total), 0) INTO v_suma
+FROM Zamowienie
+WHERE TRUNC(data_zamkniecia) = TRUNC(p_data);
+
+RETURN v_suma;
+END oblicz_utarg_dnia;
+
+END pkg_gastro_flow;
+/

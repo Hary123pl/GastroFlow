@@ -32,7 +32,7 @@ def handle_oracle_error(e):
         clean_msg = first_line.split(": ", 1)[-1]
         raise HTTPException(status_code=400, detail=clean_msg)
     if "ORA-00001" in msg:
-        raise HTTPException(status_code=400, detail="Taki login lub numer telefonu już istnieje w bazie.")
+        raise HTTPException(status_code=400, detail="Taki rekord (login, telefon lub nazwa) już istnieje w bazie.")
     raise HTTPException(status_code=500, detail=msg)
 
 
@@ -47,6 +47,19 @@ class RegisterInput(BaseModel):
 class LoginInput(BaseModel):
     login: str
     haslo: str
+
+
+class KlientInput(BaseModel):
+    imie: str
+    nazwisko: str
+    telefon: str
+    email: str = ""
+
+
+class MenuInput(BaseModel):
+    nazwa: str
+    kategoria: str
+    cena: float
 
 
 class RezerwacjaInput(BaseModel):
@@ -172,6 +185,21 @@ def get_menu():
             ]
 
 
+@app.post("/api/menu")
+def add_menu_item(dane: MenuInput):
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO Pozycja_Menu (nazwa, kategoria, cena) VALUES (:1, :2, :3)",
+                    [dane.nazwa, dane.kategoria, dane.cena],
+                )
+            conn.commit()
+        return {"message": f"Dodano '{dane.nazwa}' do karty menu."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
+
+
 @app.get("/api/stoliki")
 def get_stoliki():
     with get_connection() as conn:
@@ -192,11 +220,26 @@ def get_stoliki():
 def get_klienci():
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id_klienta, imie, nazwisko, telefon FROM Klient ORDER BY id_klienta")
+            cur.execute("SELECT id_klienta, imie, nazwisko, telefon FROM Klient ORDER BY id_klienta DESC")
             return [
                 {"id_klienta": r[0], "nazwa": f"{r[1]} {r[2]} ({r[3]})"}
                 for r in cur.fetchall()
             ]
+
+
+@app.post("/api/klienci")
+def add_klient(dane: KlientInput):
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO Klient (imie, nazwisko, telefon, email) VALUES (:1, :2, :3, :4)",
+                    [dane.imie, dane.nazwisko, dane.telefon, dane.email or None],
+                )
+            conn.commit()
+        return {"message": f"Dodano gościa: {dane.imie} {dane.nazwisko}."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
 
 
 @app.get("/api/rezerwacje")
@@ -222,6 +265,17 @@ def get_rezerwacje():
             ]
 
 
+@app.post("/api/rezerwacje/{rezerwacja_id}/anuluj")
+def anuluj_rezerwacje(rezerwacja_id: int):
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.callproc("pkg_gastro_flow.anuluj_rezerwacje", [rezerwacja_id])
+        return {"message": f"Rezerwacja #{rezerwacja_id} została anulowana, a stolik zwolniony."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
+
+
 @app.get("/api/zamowienia/aktywne")
 def get_aktywne_zamowienia():
     with get_connection() as conn:
@@ -236,6 +290,26 @@ def get_aktywne_zamowienia():
                     "kelner": r[4],
                     "data_otwarcia": r[5],
                     "kwota_total": float(r[6]),
+                }
+                for r in cur.fetchall()
+            ]
+
+
+@app.get("/api/zamowienia/historia")
+def get_historia_zamowien():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM v_historia_zamowien ORDER BY data_zamkniecia DESC")
+            return [
+                {
+                    "id_zamowienia": r[0],
+                    "strefa": r[1],
+                    "id_stolika": r[2],
+                    "klient": r[3],
+                    "kelner": r[4],
+                    "data_otwarcia": r[5],
+                    "data_zamkniecia": r[6],
+                    "kwota_total": float(r[7]),
                 }
                 for r in cur.fetchall()
             ]
@@ -334,6 +408,17 @@ def dodaj_pozycje(dane: DodajPozycjeInput):
         handle_oracle_error(e)
 
 
+@app.delete("/api/zamowienia/pozycje/{item_id}")
+def usun_pozycje(item_id: int):
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.callproc("pkg_gastro_flow.usun_pozycje", [item_id])
+        return {"message": "Pozycja usunięta z rachunku, składniki wróciły na magazyn."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
+
+
 @app.post("/api/zamowienia/{zamowienie_id}/zamknij")
 def zamknij_zamowienie(zamowienie_id: int):
     try:
@@ -353,3 +438,51 @@ def get_utarg_dnia(dzien: date = None):
         with conn.cursor() as cur:
             utarg = cur.callfunc("pkg_gastro_flow.oblicz_utarg_dnia", oracledb.NUMBER, [dzien])
             return {"data": str(dzien), "utarg": float(utarg or 0)}
+
+
+@app.get("/api/raport/analityka")
+def get_analityka():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT pm.nazwa,
+                       pm.kategoria,
+                       NVL(SUM(zi.ilosc), 0) AS sprzedane_szt,
+                       NVL(SUM(zi.ilosc * zi.cena_chwilowa), 0) AS przychod
+                FROM Pozycja_Menu pm
+                LEFT JOIN Zamowienie_Item zi ON pm.id_pozycji = zi.pozycja_id
+                GROUP BY pm.nazwa, pm.kategoria
+                ORDER BY sprzedane_szt DESC, przychod DESC
+                FETCH FIRST 8 ROWS ONLY
+            """)
+            bestsellery = [
+                {
+                    "nazwa": r[0],
+                    "kategoria": r[1],
+                    "sprzedane_szt": int(r[2]),
+                    "przychod": float(r[3]),
+                }
+                for r in cur.fetchall()
+            ]
+
+            cur.execute("""
+                SELECT p.imie || ' ' || p.nazwisko AS kelner,
+                       p.rola,
+                       COUNT(z.id_zamowienia) AS liczba_rachunkow,
+                       NVL(SUM(z.kwota_total), 0) AS suma_sprzedazy
+                FROM Pracownik p
+                LEFT JOIN Zamowienie z ON p.id_pracownika = z.pracownik_id AND z.data_zamkniecia IS NOT NULL
+                GROUP BY p.imie, p.nazwisko, p.rola
+                ORDER BY suma_sprzedazy DESC
+            """)
+            kelnerzy = [
+                {
+                    "kelner": r[0],
+                    "rola": r[1],
+                    "liczba_rachunkow": int(r[2]),
+                    "suma_sprzedazy": float(r[3]),
+                }
+                for r in cur.fetchall()
+            ]
+
+            return {"bestsellery": bestsellery, "kelnerzy": kelnerzy}

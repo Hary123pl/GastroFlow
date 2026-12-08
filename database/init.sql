@@ -142,6 +142,24 @@ FROM Zamowienie z
          JOIN Pracownik p ON z.pracownik_id = p.id_pracownika
 WHERE z.data_zamkniecia IS NULL;
 
+CREATE OR REPLACE VIEW v_historia_zamowien AS
+SELECT
+    z.id_zamowienia,
+    s.nazwa AS strefa,
+    st.id_stolika,
+    k.imie || ' ' || k.nazwisko AS klient,
+    p.imie || ' ' || p.nazwisko AS kelner,
+    z.data_otwarcia,
+    z.data_zamkniecia,
+    z.kwota_total
+FROM Zamowienie z
+         JOIN Rezerwacja r ON z.rezerwacja_id = r.id_rezerwacji
+         JOIN Stolik st ON r.stolik_id = st.id_stolika
+         JOIN Strefa s ON st.strefa_id = s.id_strefy
+         JOIN Klient k ON r.klient_id = k.id_klienta
+         JOIN Pracownik p ON z.pracownik_id = p.id_pracownika
+WHERE z.data_zamkniecia IS NOT NULL;
+
 CREATE OR REPLACE VIEW v_stan_magazynu AS
 SELECT
     id_skladnika,
@@ -162,6 +180,10 @@ CREATE OR REPLACE PACKAGE pkg_gastro_flow AS
         p_data_do IN TIMESTAMP
     );
 
+    PROCEDURE anuluj_rezerwacje(
+        p_rezerwacja_id IN NUMBER
+    );
+
     PROCEDURE otworz_zamowienie(
         p_rezerwacja_id IN NUMBER,
         p_pracownik_id IN NUMBER
@@ -171,6 +193,10 @@ CREATE OR REPLACE PACKAGE pkg_gastro_flow AS
         p_zamowienie_id IN NUMBER,
         p_pozycja_id IN NUMBER,
         p_ilosc IN NUMBER
+    );
+
+    PROCEDURE usun_pozycje(
+        p_item_id IN NUMBER
     );
 
     PROCEDURE zamknij_zamowienie(
@@ -221,6 +247,39 @@ CREATE OR REPLACE PACKAGE BODY pkg_gastro_flow AS
 
         COMMIT;
     END utworz_rezerwacje;
+
+    PROCEDURE anuluj_rezerwacje(
+        p_rezerwacja_id IN NUMBER
+    ) IS
+        v_stolik_id NUMBER;
+        v_status VARCHAR2(25);
+        v_inne_rez NUMBER := 0;
+    BEGIN
+        SELECT stolik_id, status INTO v_stolik_id, v_status
+        FROM Rezerwacja
+        WHERE id_rezerwacji = p_rezerwacja_id;
+
+        IF v_status NOT IN ('OCZEKUJACA', 'POTWIERDZONA') THEN
+            RAISE_APPLICATION_ERROR(-20007, 'Mozna anulowac tylko aktywna rezerwacje.');
+        END IF;
+
+        UPDATE Rezerwacja
+        SET status = 'ANULOWANA'
+        WHERE id_rezerwacji = p_rezerwacja_id;
+
+        SELECT COUNT(*) INTO v_inne_rez
+        FROM Rezerwacja
+        WHERE stolik_id = v_stolik_id
+          AND status IN ('OCZEKUJACA', 'POTWIERDZONA');
+
+        IF v_inne_rez = 0 THEN
+            UPDATE Stolik
+            SET status = 'WOLNY'
+            WHERE id_stolika = v_stolik_id AND status = 'ZAREZERWOWANY';
+        END IF;
+
+        COMMIT;
+    END anuluj_rezerwacje;
 
     PROCEDURE otworz_zamowienie(
         p_rezerwacja_id IN NUMBER,
@@ -289,6 +348,32 @@ CREATE OR REPLACE PACKAGE BODY pkg_gastro_flow AS
 
         COMMIT;
     END dodaj_pozycje;
+
+    PROCEDURE usun_pozycje(
+        p_item_id IN NUMBER
+    ) IS
+        v_pozycja_id NUMBER;
+        v_ilosc NUMBER;
+    BEGIN
+        SELECT pozycja_id, ilosc INTO v_pozycja_id, v_ilosc
+        FROM Zamowienie_Item
+        WHERE id_pozycji_zamowienia = p_item_id;
+
+        FOR r IN (
+            SELECT skladnik_id, ilosc_zuzywana
+            FROM Receptura
+            WHERE pozycja_id = v_pozycja_id
+            ) LOOP
+                UPDATE Skladnik
+                SET stan_magazynowy = stan_magazynowy + (r.ilosc_zuzywana * v_ilosc)
+                WHERE id_skladnika = r.skladnik_id;
+            END LOOP;
+
+        DELETE FROM Zamowienie_Item
+        WHERE id_pozycji_zamowienia = p_item_id;
+
+        COMMIT;
+    END usun_pozycje;
 
     PROCEDURE zamknij_zamowienie(
         p_zamowienie_id IN NUMBER

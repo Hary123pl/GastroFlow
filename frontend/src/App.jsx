@@ -32,7 +32,7 @@ const styles = {
         background: "rgba(15, 23, 42, 0.92)",
         backdropFilter: "blur(12px)",
         borderBottom: "1px solid rgba(148, 163, 184, 0.12)",
-        padding: "14px 40px",
+        padding: "14px 36px",
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
@@ -43,9 +43,9 @@ const styles = {
         zIndex: 50,
     },
     container: {
-        maxWidth: "1320px",
+        maxWidth: "1360px",
         margin: "0 auto",
-        padding: "32px 28px",
+        padding: "28px",
     },
     card: {
         background: "#131c31",
@@ -56,7 +56,7 @@ const styles = {
     },
     label: {
         display: "block",
-        fontSize: "12px",
+        fontSize: "11px",
         fontWeight: "600",
         textTransform: "uppercase",
         letterSpacing: "0.05em",
@@ -90,11 +90,21 @@ const styles = {
         background: "rgba(51, 65, 85, 0.5)",
         color: "#e2e8f0",
         border: "1px solid rgba(148, 163, 184, 0.15)",
-        padding: "9px 16px",
+        padding: "9px 14px",
         borderRadius: "10px",
         fontWeight: "600",
         cursor: "pointer",
         fontSize: "13px",
+    },
+    btnDanger: {
+        background: "rgba(239, 68, 68, 0.14)",
+        color: "#f87171",
+        border: "1px solid rgba(239, 68, 68, 0.35)",
+        padding: "7px 12px",
+        borderRadius: "8px",
+        fontWeight: "600",
+        cursor: "pointer",
+        fontSize: "12px",
     },
     table: {
         width: "100%",
@@ -108,12 +118,12 @@ const styles = {
         borderBottom: "1px solid #26334d",
         color: "#94a3b8",
         fontWeight: "600",
-        fontSize: "12px",
+        fontSize: "11px",
         textTransform: "uppercase",
         letterSpacing: "0.04em",
     },
     td: {
-        padding: "14px",
+        padding: "13px 14px",
         borderBottom: "1px solid rgba(51, 65, 85, 0.4)",
     },
 };
@@ -122,6 +132,7 @@ export default function App() {
     const [user, setUser] = useState(null);
     const [authMode, setAuthMode] = useState("login");
     const [activeTab, setActiveTab] = useState("sala");
+    const [zegar, setZegar] = useState(new Date());
 
     const [login, setLogin] = useState("admin");
     const [haslo, setHaslo] = useState("admin123");
@@ -130,19 +141,21 @@ export default function App() {
     const [rola, setRola] = useState("MENEDZER");
 
     const [stoliki, setStoliki] = useState([]);
+    const [filtrStrefy, setFiltrStrefy] = useState("WSZYSTKIE");
     const [klienci, setKlienci] = useState([]);
     const [menu, setMenu] = useState([]);
     const [rezerwacje, setRezerwacje] = useState([]);
     const [zamowienia, setZamowienia] = useState([]);
+    const [historia, setHistoria] = useState([]);
     const [magazyn, setMagazyn] = useState([]);
     const [team, setTeam] = useState([]);
+    const [analityka, setAnalityka] = useState({ bestsellery: [], kelnerzy: [] });
     const [utarg, setUtarg] = useState(0);
 
     const [podgladId, setPodgladId] = useState(null);
     const [pozycjeRachunku, setPozycjeRachunku] = useState([]);
 
-    const [komunikat, setKomunikat] = useState("");
-    const [blad, setBlad] = useState("");
+    const [toast, setToast] = useState(null);
 
     const [stolikId, setStolikId] = useState(1);
     const [klientId, setKlientId] = useState(1);
@@ -153,29 +166,57 @@ export default function App() {
     const [pozycjaId, setPozycjaId] = useState(1);
     const [ilosc, setIlosc] = useState(1);
 
+    const [pokazNowegoKlienta, setPokazNowegoKlienta] = useState(false);
+    const [klientImie, setKlientImie] = useState("");
+    const [klientNazwisko, setKlientNazwisko] = useState("");
+    const [klientTelefon, setKlientTelefon] = useState("");
+
+    const [noweDanieNazwa, setNoweDanieNazwa] = useState("");
+    const [noweDanieKategoria, setNoweDanieKategoria] = useState("Dania główne");
+    const [noweDanieCena, setNoweDanieCena] = useState("");
+
     const [dostawaSkladnikId, setDostawaSkladnikId] = useState(1);
     const [dostawaIlosc, setDostawaIlosc] = useState(5);
 
+    const pokazToast = (type, text) => {
+        setToast({ type, text });
+    };
+
+    useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 4000);
+        return () => clearTimeout(t);
+    }, [toast]);
+
+    useEffect(() => {
+        const interval = setInterval(() => setZegar(new Date()), 1000);
+        return () => clearInterval(interval);
+    }, []);
+
     const odswiezDane = async () => {
         try {
-            const [rStoliki, rKlienci, rMenu, rRez, rZam, rMag, rUtarg, rTeam] = await Promise.all([
+            const [rStoliki, rKlienci, rMenu, rRez, rZam, rHist, rMag, rUtarg, rTeam, rAnalit] = await Promise.all([
                 fetch(`${API}/stoliki`).then((r) => r.json()),
                 fetch(`${API}/klienci`).then((r) => r.json()),
                 fetch(`${API}/menu`).then((r) => r.json()),
                 fetch(`${API}/rezerwacje`).then((r) => r.json()),
                 fetch(`${API}/zamowienia/aktywne`).then((r) => r.json()),
+                fetch(`${API}/zamowienia/historia`).then((r) => r.json()),
                 fetch(`${API}/magazyn`).then((r) => r.json()),
                 fetch(`${API}/raport/utarg`).then((r) => r.json()),
                 fetch(`${API}/team`).then((r) => r.json()),
+                fetch(`${API}/raport/analityka`).then((r) => r.json()),
             ]);
             setStoliki(rStoliki);
             setKlienci(rKlienci);
             setMenu(rMenu);
             setRezerwacje(rRez);
             setZamowienia(rZam);
+            setHistoria(rHist);
             setMagazyn(rMag);
             setUtarg(rUtarg.utarg);
             setTeam(rTeam);
+            setAnalityka(rAnalit);
 
             const aktywneRez = rRez.filter((r) => r.status === "POTWIERDZONA");
             if (aktywneRez.length > 0 && !aktywneRez.some((r) => r.id_rezerwacji === Number(rezerwacjaId))) {
@@ -190,6 +231,9 @@ export default function App() {
                 setZamowienieId("");
             }
 
+            if (rKlienci.length > 0 && !rKlienci.some((k) => k.id_klienta === klientId)) {
+                setKlientId(rKlienci[0].id_klienta);
+            }
             if (rMenu.length > 0 && !rMenu.some((m) => m.id_pozycji === pozycjaId)) {
                 setPozycjaId(rMenu[0].id_pozycji);
             }
@@ -204,7 +248,7 @@ export default function App() {
                 setPozycjeRachunku([]);
             }
         } catch {
-            setBlad("Błąd połączenia z serwerem API.");
+            pokazToast("error", "Błąd połączenia z serwerem API.");
         }
     };
 
@@ -222,8 +266,6 @@ export default function App() {
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        setBlad("");
-        setKomunikat("");
         try {
             const res = await fetch(`${API}/auth/login`, {
                 method: "POST",
@@ -232,19 +274,18 @@ export default function App() {
             });
             const data = await res.json();
             if (!res.ok) {
-                setBlad(data.detail || "Błąd logowania");
+                pokazToast("error", data.detail || "Błąd logowania");
             } else {
                 setUser(data);
+                pokazToast("success", `Witaj ponownie, ${data.imie}!`);
             }
         } catch {
-            setBlad("Brak połączenia z backendem.");
+            pokazToast("error", "Brak połączenia z backendem.");
         }
     };
 
     const handleRegister = async (e) => {
         e.preventDefault();
-        setBlad("");
-        setKomunikat("");
         try {
             const res = await fetch(`${API}/auth/register`, {
                 method: "POST",
@@ -253,40 +294,102 @@ export default function App() {
             });
             const data = await res.json();
             if (!res.ok) {
-                setBlad(data.detail || "Błąd rejestracji");
+                pokazToast("error", data.detail || "Błąd rejestracji");
             } else {
-                setKomunikat(data.message);
+                pokazToast("success", data.message);
                 setAuthMode("login");
             }
         } catch {
-            setBlad("Brak połączenia z backendem.");
+            pokazToast("error", "Brak połączenia z backendem.");
         }
     };
 
-    const wyslijPost = async (endpoint, body = null) => {
-        setKomunikat("");
-        setBlad("");
+    const wyslijZadanie = async (method, endpoint, body = null) => {
         try {
             const res = await fetch(`${API}${endpoint}`, {
-                method: "POST",
+                method,
                 headers: { "Content-Type": "application/json" },
                 body: body ? JSON.stringify(body) : null,
             });
             const data = await res.json();
             if (!res.ok) {
-                setBlad(data.detail || "Operacja odrzucona przez bazę danych");
+                pokazToast("error", data.detail || "Operacja odrzucona przez bazę danych");
+                return false;
             } else {
-                setKomunikat(data.message);
+                pokazToast("success", data.message);
                 odswiezDane();
+                return true;
             }
         } catch {
-            setBlad("Nie udało się połączyć z serwerem.");
+            pokazToast("error", "Nie udało się połączyć z serwerem.");
+            return false;
         }
     };
+
+    const dodajKlienta = async (e) => {
+        e.preventDefault();
+        const ok = await wyslijZadanie("POST", "/klienci", {
+            imie: klientImie,
+            nazwisko: klientNazwisko,
+            telefon: klientTelefon,
+        });
+        if (ok) {
+            setKlientImie("");
+            setKlientNazwisko("");
+            setKlientTelefon("");
+            setPokazNowegoKlienta(false);
+        }
+    };
+
+    const dodajDoMenu = async (e) => {
+        e.preventDefault();
+        const ok = await wyslijZadanie("POST", "/menu", {
+            nazwa: noweDanieNazwa,
+            kategoria: noweDanieKategoria,
+            cena: Number(noweDanieCena),
+        });
+        if (ok) {
+            setNoweDanieNazwa("");
+            setNoweDanieCena("");
+        }
+    };
+
+    const toastElement = toast && (
+        <div
+            className="gf-toast"
+            style={{
+                position: "fixed",
+                bottom: "24px",
+                right: "24px",
+                zIndex: 999,
+                maxWidth: "420px",
+                padding: "14px 20px",
+                borderRadius: "12px",
+                fontSize: "14px",
+                fontWeight: "600",
+                boxShadow: "0 20px 40px rgba(0, 0, 0, 0.6)",
+                background: toast.type === "success" ? "rgba(6, 78, 59, 0.95)" : "rgba(127, 29, 29, 0.95)",
+                border: toast.type === "success" ? "1px solid #10b981" : "1px solid #ef4444",
+                color: toast.type === "success" ? "#a7f3d0" : "#fecaca",
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+            }}
+        >
+            <span>{toast.text}</span>
+            <button
+                onClick={() => setToast(null)}
+                style={{ background: "transparent", border: "none", color: "inherit", cursor: "pointer", fontWeight: "800", fontSize: "16px" }}
+            >
+                ×
+            </button>
+        </div>
+    );
 
     if (!user) {
         return (
             <div style={styles.authWrapper}>
+                {toastElement}
                 <div className="gf-fade" style={styles.authCard}>
                     <div style={{ textAlign: "center", marginBottom: "28px" }}>
                         <div style={{ fontSize: "11px", letterSpacing: "2.5px", color: "#f59e0b", fontWeight: "700", textTransform: "uppercase" }}>
@@ -299,17 +402,6 @@ export default function App() {
                             {authMode === "login" ? "Zaloguj się do panelu restauracji" : "Rejestracja konta personelu"}
                         </p>
                     </div>
-
-                    {komunikat && (
-                        <div className="gf-fade" style={{ background: "rgba(6, 78, 59, 0.7)", border: "1px solid #059669", color: "#a7f3d0", padding: "12px", borderRadius: "10px", marginBottom: "16px", fontSize: "13px" }}>
-                            {komunikat}
-                        </div>
-                    )}
-                    {blad && (
-                        <div className="gf-fade" style={{ background: "rgba(127, 29, 29, 0.7)", border: "1px solid #dc2626", color: "#fecaca", padding: "12px", borderRadius: "10px", marginBottom: "16px", fontSize: "13px" }}>
-                            {blad}
-                        </div>
-                    )}
 
                     {authMode === "login" ? (
                         <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -328,11 +420,7 @@ export default function App() {
                                 className="gf-btn"
                                 type="button"
                                 style={styles.btnGhost}
-                                onClick={() => {
-                                    setAuthMode("register");
-                                    setBlad("");
-                                    setKomunikat("");
-                                }}
+                                onClick={() => setAuthMode("register")}
                             >
                                 Rejestracja nowego administratora
                             </button>
@@ -372,10 +460,7 @@ export default function App() {
                                 className="gf-btn"
                                 type="button"
                                 style={styles.btnGhost}
-                                onClick={() => {
-                                    setAuthMode("login");
-                                    setBlad("");
-                                }}
+                                onClick={() => setAuthMode("login")}
                             >
                                 Powrót do logowania
                             </button>
@@ -387,6 +472,9 @@ export default function App() {
     }
 
     const kategorieMenu = [...new Set(menu.map((m) => m.kategoria))];
+    const strefyLista = ["WSZYSTKIE", ...new Set(stoliki.map((s) => s.strefa))];
+    const widoczneStoliki = filtrStrefy === "WSZYSTKIE" ? stoliki : stoliki.filter((s) => s.strefa === filtrStrefy);
+    const wolneStolikiCount = stoliki.filter((s) => s.status === "WOLNY").length;
     const potwierdzoneRezerwacje = rezerwacje.filter((r) => r.status === "POTWIERDZONA");
     const niskieStany = magazyn.filter((m) => m.status_zapasu !== "OK").length;
     const pracujacyTeraz = team.filter((t) => t.na_zmianie);
@@ -406,8 +494,10 @@ export default function App() {
 
     return (
         <div style={styles.page}>
+            {toastElement}
+
             <nav style={styles.navbar}>
-                <div style={{ display: "flex", alignItems: "center", gap: "24px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "22px", flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                         <div style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#f59e0b", boxShadow: "0 0 12px #f59e0b" }} />
                         <span style={{ fontSize: "20px", fontWeight: "800", letterSpacing: "-0.02em", color: "#f8fafc" }}>
@@ -421,6 +511,7 @@ export default function App() {
                             { id: "menu", label: `Karta Menu (${menu.length})` },
                             { id: "magazyn", label: niskieStany > 0 ? `Magazyn (${niskieStany} niskie)` : "Magazyn" },
                             { id: "team", label: `Team (${pracujacyTeraz.length}/${team.length})` },
+                            { id: "raporty", label: "Raporty" },
                         ].map((tab) => {
                             const isActive = activeTab === tab.id;
                             return (
@@ -432,7 +523,7 @@ export default function App() {
                                         background: isActive ? "#f59e0b" : "transparent",
                                         color: isActive ? "#0b1120" : "#cbd5e1",
                                         border: isActive ? "1px solid #f59e0b" : "1px solid rgba(148, 163, 184, 0.2)",
-                                        padding: "8px 16px",
+                                        padding: "8px 15px",
                                         borderRadius: "10px",
                                         fontWeight: isActive ? "700" : "500",
                                         cursor: "pointer",
@@ -446,9 +537,16 @@ export default function App() {
                     </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-                    <div style={{ background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "8px 16px", borderRadius: "10px", fontSize: "13px" }}>
-                        <span style={{ color: "#94a3b8" }}>Utarg dnia: </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+                    <div style={{ fontSize: "12px", color: "#94a3b8", textAlign: "right" }}>
+                        <div style={{ fontWeight: "700", color: "#e2e8f0" }}>
+                            {zegar.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </div>
+                        <div>{zegar.toLocaleDateString("pl-PL")}</div>
+                    </div>
+
+                    <div style={{ background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "8px 14px", borderRadius: "10px", fontSize: "13px" }}>
+                        <span style={{ color: "#94a3b8" }}>Utarg: </span>
                         <strong style={{ color: "#34d399", fontSize: "15px" }}>{utarg.toFixed(2)} zł</strong>
                     </div>
 
@@ -468,31 +566,67 @@ export default function App() {
             </nav>
 
             <div style={styles.container}>
-                {komunikat && (
-                    <div className="gf-fade" style={{ background: "rgba(6, 78, 59, 0.65)", border: "1px solid #10b981", color: "#a7f3d0", padding: "14px 18px", borderRadius: "12px", marginBottom: "24px", fontSize: "14px" }}>
-                        {komunikat}
-                    </div>
-                )}
-                {blad && (
-                    <div className="gf-fade" style={{ background: "rgba(127, 29, 29, 0.65)", border: "1px solid #ef4444", color: "#fecaca", padding: "14px 18px", borderRadius: "12px", marginBottom: "24px", fontSize: "14px", fontWeight: "500" }}>
-                        {blad}
-                    </div>
-                )}
-
-                {/* ZAKŁADKA 1: SALA I ZAMÓWIENIA */}
                 {activeTab === "sala" && (
                     <div className="gf-fade">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "14px" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "28px" }}>
+                            <div style={styles.card}>
+                                <div style={styles.label}>Wolne stoliki</div>
+                                <div style={{ fontSize: "26px", fontWeight: "800", color: "#34d399" }}>
+                                    {wolneStolikiCount} <span style={{ fontSize: "14px", color: "#64748b", fontWeight: "500" }}>/ {stoliki.length}</span>
+                                </div>
+                            </div>
+                            <div style={styles.card}>
+                                <div style={styles.label}>Oczekujące rezerwacje</div>
+                                <div style={{ fontSize: "26px", fontWeight: "800", color: "#fbbf24" }}>
+                                    {potwierdzoneRezerwacje.length}
+                                </div>
+                            </div>
+                            <div style={styles.card}>
+                                <div style={styles.label}>Otwarte rachunki</div>
+                                <div style={{ fontSize: "26px", fontWeight: "800", color: "#60a5fa" }}>
+                                    {zamowienia.length}
+                                </div>
+                            </div>
+                            <div style={styles.card}>
+                                <div style={styles.label}>Braki magazynowe</div>
+                                <div style={{ fontSize: "26px", fontWeight: "800", color: niskieStany > 0 ? "#f87171" : "#34d399" }}>
+                                    {niskieStany}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "14px" }}>
                             <h2 style={{ margin: 0, fontSize: "18px", fontWeight: "700", color: "#f8fafc" }}>
                                 Stoliki w restauracji
                             </h2>
-                            <span style={{ fontSize: "12px", color: "#64748b" }}>
-                Kliknij stolik, aby wybrać go do rezerwacji
-              </span>
+                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                {strefyLista.map((strefa) => {
+                                    const active = filtrStrefy === strefa;
+                                    return (
+                                        <button
+                                            key={strefa}
+                                            className="gf-btn"
+                                            onClick={() => setFiltrStrefy(strefa)}
+                                            style={{
+                                                background: active ? "rgba(245, 158, 11, 0.18)" : "rgba(30, 41, 59, 0.7)",
+                                                color: active ? "#fbbf24" : "#94a3b8",
+                                                border: active ? "1px solid #f59e0b" : "1px solid rgba(148, 163, 184, 0.15)",
+                                                padding: "6px 12px",
+                                                borderRadius: "999px",
+                                                fontSize: "12px",
+                                                fontWeight: "600",
+                                                cursor: "pointer",
+                                            }}
+                                        >
+                                            {strefa === "WSZYSTKIE" ? `Wszystkie (${stoliki.length})` : strefa}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
 
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px", marginBottom: "28px" }}>
-                            {stoliki.map((s) => {
+                            {widoczneStoliki.map((s) => {
                                 const badge = statusBadge(s.status);
                                 const isSelected = stolikId === s.id_stolika;
                                 return (
@@ -525,9 +659,31 @@ export default function App() {
 
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", marginBottom: "28px" }}>
                             <div className="gf-card" style={styles.card}>
-                                <h3 style={{ marginTop: 0, marginBottom: "18px", fontSize: "16px", color: "#f8fafc" }}>
-                                    Nowa rezerwacja
-                                </h3>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
+                                    <h3 style={{ margin: 0, fontSize: "16px", color: "#f8fafc" }}>Nowa rezerwacja</h3>
+                                    <button
+                                        type="button"
+                                        className="gf-btn"
+                                        style={{ ...styles.btnGhost, padding: "5px 10px", fontSize: "12px" }}
+                                        onClick={() => setPokazNowegoKlienta(!pokazNowegoKlienta)}
+                                    >
+                                        {pokazNowegoKlienta ? "Anuluj" : "+ Nowy gość"}
+                                    </button>
+                                </div>
+
+                                {pokazNowegoKlienta && (
+                                    <form onSubmit={dodajKlienta} className="gf-fade" style={{ background: "#0b1120", padding: "14px", borderRadius: "12px", border: "1px solid #334155", marginBottom: "16px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                                            <input style={styles.input} placeholder="Imię" value={klientImie} onChange={(e) => setKlientImie(e.target.value)} required />
+                                            <input style={styles.input} placeholder="Nazwisko" value={klientNazwisko} onChange={(e) => setKlientNazwisko(e.target.value)} required />
+                                        </div>
+                                        <input style={styles.input} placeholder="Telefon (np. 500600700)" value={klientTelefon} onChange={(e) => setKlientTelefon(e.target.value)} required />
+                                        <button type="submit" className="gf-btn" style={{ ...styles.btnPrimary, padding: "9px" }}>
+                                            Zapisz gościa w bazie
+                                        </button>
+                                    </form>
+                                )}
+
                                 <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                                     <div>
                                         <label style={styles.label}>Stolik</label>
@@ -558,7 +714,7 @@ export default function App() {
                                     <button
                                         className="gf-btn"
                                         style={{ ...styles.btnPrimary, marginTop: "4px" }}
-                                        onClick={() => wyslijPost("/rezerwacje", { stolik_id: stolikId, klient_id: klientId, data_od: dataOd, data_do: dataDo })}
+                                        onClick={() => wyslijZadanie("POST", "/rezerwacje", { stolik_id: stolikId, klient_id: klientId, data_od: dataOd, data_do: dataDo })}
                                     >
                                         Zarezerwuj stolik
                                     </button>
@@ -591,7 +747,7 @@ export default function App() {
                                         className="gf-btn"
                                         disabled={!rezerwacjaId}
                                         style={{ ...styles.btnPrimary, marginTop: "auto", opacity: rezerwacjaId ? 1 : 0.45 }}
-                                        onClick={() => rezerwacjaId && wyslijPost("/zamowienia/otworz", { rezerwacja_id: Number(rezerwacjaId), pracownik_id: user.id_pracownika })}
+                                        onClick={() => rezerwacjaId && wyslijZadanie("POST", "/zamowienia/otworz", { rezerwacja_id: Number(rezerwacjaId), pracownik_id: user.id_pracownika })}
                                     >
                                         Otwórz rachunek przy stoliku
                                     </button>
@@ -638,13 +794,55 @@ export default function App() {
                                         className="gf-btn"
                                         disabled={!zamowienieId}
                                         style={{ ...styles.btnPrimary, marginTop: "4px", opacity: zamowienieId ? 1 : 0.45 }}
-                                        onClick={() => zamowienieId && wyslijPost("/zamowienia/dodaj-pozycje", { zamowienie_id: Number(zamowienieId), pozycja_id: pozycjaId, ilosc })}
+                                        onClick={() => zamowienieId && wyslijZadanie("POST", "/zamowienia/dodaj-pozycje", { zamowienie_id: Number(zamowienieId), pozycja_id: pozycjaId, ilosc })}
                                     >
                                         Dodaj do rachunku
                                     </button>
                                 </div>
                             </div>
                         </div>
+
+                        {potwierdzoneRezerwacje.length > 0 && (
+                            <div style={{ ...styles.card, marginBottom: "28px" }}>
+                                <h3 style={{ marginTop: 0, marginBottom: "12px", fontSize: "16px" }}>
+                                    Zaplanowane rezerwacje ({potwierdzoneRezerwacje.length})
+                                </h3>
+                                <div style={{ overflowX: "auto" }}>
+                                    <table style={styles.table}>
+                                        <thead>
+                                        <tr>
+                                            <th style={styles.th}>ID</th>
+                                            <th style={styles.th}>Stolik</th>
+                                            <th style={styles.th}>Gość</th>
+                                            <th style={styles.th}>Termin</th>
+                                            <th style={styles.th}>Akcja</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        {potwierdzoneRezerwacje.map((r) => (
+                                            <tr key={r.id_rezerwacji}>
+                                                <td style={{ ...styles.td, fontWeight: "700" }}>#{r.id_rezerwacji}</td>
+                                                <td style={styles.td}>Stolik {r.stolik_id}</td>
+                                                <td style={styles.td}>{r.klient}</td>
+                                                <td style={styles.td}>
+                                                    {new Date(r.data_od).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })} – {new Date(r.data_do).toLocaleTimeString("pl-PL", { timeStyle: "short" })}
+                                                </td>
+                                                <td style={styles.td}>
+                                                    <button
+                                                        className="gf-btn"
+                                                        style={styles.btnDanger}
+                                                        onClick={() => wyslijZadanie("POST", `/rezerwacje/${r.id_rezerwacji}/anuluj`)}
+                                                    >
+                                                        Anuluj rezerwację
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
 
                         <div style={styles.card}>
                             <h3 style={{ marginTop: 0, marginBottom: "14px", fontSize: "16px" }}>
@@ -685,7 +883,7 @@ export default function App() {
                                                     <button className="gf-btn" style={styles.btnGhost} onClick={() => zaladujPozycje(z.id_zamowienia)}>
                                                         Pozycje
                                                     </button>
-                                                    <button className="gf-btn" style={styles.btnPrimary} onClick={() => wyslijPost(`/zamowienia/${z.id_zamowienia}/zamknij`)}>
+                                                    <button className="gf-btn" style={styles.btnPrimary} onClick={() => wyslijZadanie("POST", `/zamowienia/${z.id_zamowienia}/zamknij`)}>
                                                         Rozlicz i zamknij
                                                     </button>
                                                 </td>
@@ -714,6 +912,7 @@ export default function App() {
                                                 <th style={styles.th}>Ilość</th>
                                                 <th style={styles.th}>Cena jednostkowa</th>
                                                 <th style={styles.th}>Wartość</th>
+                                                <th style={styles.th}>Akcja</th>
                                             </tr>
                                             </thead>
                                             <tbody>
@@ -723,6 +922,15 @@ export default function App() {
                                                     <td style={styles.td}>{p.ilosc} szt.</td>
                                                     <td style={styles.td}>{p.cena_chwilowa.toFixed(2)} zł</td>
                                                     <td style={{ ...styles.td, fontWeight: "700", color: "#f8fafc" }}>{p.wartosc.toFixed(2)} zł</td>
+                                                    <td style={styles.td}>
+                                                        <button
+                                                            className="gf-btn"
+                                                            style={styles.btnDanger}
+                                                            onClick={() => wyslijZadanie("DELETE", `/zamowienia/pozycje/${p.id}`)}
+                                                        >
+                                                            Usuń
+                                                        </button>
+                                                    </td>
                                                 </tr>
                                             ))}
                                             </tbody>
@@ -734,14 +942,49 @@ export default function App() {
                     </div>
                 )}
 
-                {/* ZAKŁADKA 2: KARTA MENU */}
                 {activeTab === "menu" && (
                     <div className="gf-fade">
-                        <div style={{ marginBottom: "24px" }}>
-                            <h2 style={{ margin: 0, fontSize: "22px", fontWeight: "800" }}>Karta Dań, Piw i Win</h2>
-                            <p style={{ color: "#94a3b8", margin: "6px 0 0 0", fontSize: "14px" }}>
-                                Kuchnia polska, przystawki warzywne, desery owocowe oraz osobne sekcje piw i win.
-                            </p>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "16px", marginBottom: "24px" }}>
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: "22px", fontWeight: "800" }}>Karta Dań, Piw i Win</h2>
+                                <p style={{ color: "#94a3b8", margin: "6px 0 0 0", fontSize: "14px" }}>
+                                    Kuchnia polska, przystawki warzywne, desery owocowe oraz osobne sekcje piw i win.
+                                </p>
+                            </div>
+
+                            {user.rola === "MENEDZER" && (
+                                <form onSubmit={dodajDoMenu} style={{ display: "flex", gap: "10px", flexWrap: "wrap", background: "#131c31", padding: "12px", borderRadius: "14px", border: "1px solid rgba(148, 163, 184, 0.15)" }}>
+                                    <input
+                                        style={{ ...styles.input, width: "220px" }}
+                                        placeholder="Nazwa nowej pozycji"
+                                        value={noweDanieNazwa}
+                                        onChange={(e) => setNoweDanieNazwa(e.target.value)}
+                                        required
+                                    />
+                                    <select
+                                        style={{ ...styles.input, width: "160px" }}
+                                        value={noweDanieKategoria}
+                                        onChange={(e) => setNoweDanieKategoria(e.target.value)}
+                                    >
+                                        {kategorieMenu.map((k) => (
+                                            <option key={k} value={k}>{k}</option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        style={{ ...styles.input, width: "100px" }}
+                                        type="number"
+                                        step="0.5"
+                                        min="1"
+                                        placeholder="Cena zł"
+                                        value={noweDanieCena}
+                                        onChange={(e) => setNoweDanieCena(e.target.value)}
+                                        required
+                                    />
+                                    <button type="submit" className="gf-btn" style={{ ...styles.btnPrimary, padding: "10px 16px" }}>
+                                        + Dodaj do karty
+                                    </button>
+                                </form>
+                            )}
                         </div>
 
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: "20px" }}>
@@ -770,14 +1013,13 @@ export default function App() {
                     </div>
                 )}
 
-                {/* ZAKŁADKA 3: MAGAZYN */}
                 {activeTab === "magazyn" && (
                     <div className="gf-fade" style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "24px", alignItems: "start" }}>
                         <div style={styles.card}>
                             <div style={{ marginBottom: "18px" }}>
                                 <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "700" }}>Magazyn Surowców i Alkoholi</h2>
                                 <p style={{ color: "#94a3b8", margin: "4px 0 0 0", fontSize: "13px" }}>
-                                    Automatycznie pomniejszany przy wydawaniu dań i napojów. Gdy surowiec się skończy, zamów dostawę obok.
+                                    Automatycznie pomniejszany przy wydawaniu dań i napojów. Możesz szybko uzupełnić stan przyciskami po prawej.
                                 </p>
                             </div>
                             <div style={{ overflowX: "auto" }}>
@@ -786,33 +1028,47 @@ export default function App() {
                                     <tr>
                                         <th style={styles.th}>Składnik</th>
                                         <th style={styles.th}>Stan aktualny</th>
-                                        <th style={styles.th}>Jednostka</th>
                                         <th style={styles.th}>Status</th>
+                                        <th style={styles.th}>Szybka dostawa</th>
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {magazyn.map((m) => (
-                                        <tr key={m.id_skladnika}>
-                                            <td style={{ ...styles.td, fontWeight: "600" }}>{m.nazwa}</td>
-                                            <td style={styles.td}>{m.stan_magazynowy}</td>
-                                            <td style={styles.td}>{m.jednostka}</td>
-                                            <td style={styles.td}>
-                          <span
-                              style={{
-                                  padding: "4px 10px",
-                                  borderRadius: "999px",
-                                  fontSize: "11px",
-                                  fontWeight: "700",
-                                  background: m.status_zapasu === "OK" ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.15)",
-                                  border: m.status_zapasu === "OK" ? "1px solid rgba(16, 185, 129, 0.35)" : "1px solid rgba(245, 158, 11, 0.35)",
-                                  color: m.status_zapasu === "OK" ? "#34d399" : "#fbbf24",
-                              }}
-                          >
-                            {m.status_zapasu === "OK" ? "W normie" : "Niski stan"}
-                          </span>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {magazyn.map((m) => {
+                                        const niski = m.status_zapasu !== "OK";
+                                        return (
+                                            <tr key={m.id_skladnika} style={{ background: niski ? "rgba(239, 68, 68, 0.06)" : "transparent" }}>
+                                                <td style={{ ...styles.td, fontWeight: "600" }}>{m.nazwa}</td>
+                                                <td style={styles.td}>{m.stan_magazynowy} {m.jednostka}</td>
+                                                <td style={styles.td}>
+                            <span
+                                style={{
+                                    padding: "4px 10px",
+                                    borderRadius: "999px",
+                                    fontSize: "11px",
+                                    fontWeight: "700",
+                                    background: !niski ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)",
+                                    border: !niski ? "1px solid rgba(16, 185, 129, 0.35)" : "1px solid rgba(239, 68, 68, 0.35)",
+                                    color: !niski ? "#34d399" : "#f87171",
+                                }}
+                            >
+                              {!niski ? "W normie" : "Niski stan"}
+                            </span>
+                                                </td>
+                                                <td style={{ ...styles.td, display: "flex", gap: "6px" }}>
+                                                    {[5, 10].map((ile) => (
+                                                        <button
+                                                            key={ile}
+                                                            className="gf-btn"
+                                                            style={{ ...styles.btnGhost, padding: "5px 10px", fontSize: "12px" }}
+                                                            onClick={() => wyslijZadanie("POST", "/magazyn/zamow", { skladnik_id: m.id_skladnika, ilosc: ile })}
+                                                        >
+                                                            +{ile} {m.jednostka}
+                                                        </button>
+                                                    ))}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                     </tbody>
                                 </table>
                             </div>
@@ -823,7 +1079,7 @@ export default function App() {
                                 Zamów dostawę do magazynu
                             </h3>
                             <p style={{ color: "#94a3b8", fontSize: "13px", marginTop: 0, marginBottom: "18px", lineHeight: "1.4" }}>
-                                Przyjęcie towaru na stan magazynu restauracji.
+                                Przyjęcie dowolnej ilości towaru na stan magazynu restauracji.
                             </p>
                             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                                 <div>
@@ -843,7 +1099,7 @@ export default function App() {
                                 <button
                                     className="gf-btn"
                                     style={styles.btnPrimary}
-                                    onClick={() => wyslijPost("/magazyn/zamow", { skladnik_id: dostawaSkladnikId, ilosc: dostawaIlosc })}
+                                    onClick={() => wyslijZadanie("POST", "/magazyn/zamow", { skladnik_id: dostawaSkladnikId, ilosc: dostawaIlosc })}
                                 >
                                     Przyjmij dostawę na stan
                                 </button>
@@ -852,7 +1108,6 @@ export default function App() {
                     </div>
                 )}
 
-                {/* ZAKŁADKA 4: TEAM (PERSONEL NA ZMIANIE) */}
                 {activeTab === "team" && (
                     <div className="gf-fade">
                         <div style={{ marginBottom: "24px" }}>
@@ -899,7 +1154,7 @@ export default function App() {
                                             <button
                                                 className="gf-btn"
                                                 style={{ ...styles.btnGhost, padding: "6px 12px", fontSize: "12px" }}
-                                                onClick={() => wyslijPost(`/team/${p.id_pracownika}/zmiana`)}
+                                                onClick={() => wyslijZadanie("POST", `/team/${p.id_pracownika}/zmiana`)}
                                             >
                                                 Zakończ zmianę
                                             </button>
@@ -946,7 +1201,7 @@ export default function App() {
                                                     <button
                                                         className="gf-btn"
                                                         style={{ ...styles.btnPrimary, padding: "6px 12px", fontSize: "12px" }}
-                                                        onClick={() => wyslijPost(`/team/${p.id_pracownika}/zmiana`)}
+                                                        onClick={() => wyslijZadanie("POST", `/team/${p.id_pracownika}/zmiana`)}
                                                     >
                                                         Rozpocznij zmianę
                                                     </button>
@@ -957,6 +1212,117 @@ export default function App() {
                                 </div>
                             </>
                         )}
+                    </div>
+                )}
+
+                {activeTab === "raporty" && (
+                    <div className="gf-fade">
+                        <div style={{ marginBottom: "24px" }}>
+                            <h2 style={{ margin: 0, fontSize: "22px", fontWeight: "800" }}>Raporty i Analityka Sprzedaży</h2>
+                            <p style={{ color: "#94a3b8", margin: "6px 0 0 0", fontSize: "14px" }}>
+                                Zestawienia agregujące z bazy Oracle: najpopularniejsze pozycje, wyniki personelu oraz historia rozliczonych rachunków.
+                            </p>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: "20px", marginBottom: "24px" }}>
+                            <div style={styles.card}>
+                                <h3 style={{ marginTop: 0, marginBottom: "14px", fontSize: "16px", color: "#f59e0b" }}>
+                                    Najpopularniejsze pozycje z karty
+                                </h3>
+                                <table style={styles.table}>
+                                    <thead>
+                                    <tr>
+                                        <th style={styles.th}>Pozycja</th>
+                                        <th style={styles.th}>Kategoria</th>
+                                        <th style={styles.th}>Sprzedano</th>
+                                        <th style={styles.th}>Przychód</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {analityka.bestsellery.map((b, idx) => (
+                                        <tr key={idx}>
+                                            <td style={{ ...styles.td, fontWeight: "600" }}>{b.nazwa}</td>
+                                            <td style={styles.td}>{b.kategoria}</td>
+                                            <td style={styles.td}>{b.sprzedane_szt} szt.</td>
+                                            <td style={{ ...styles.td, color: "#34d399", fontWeight: "700" }}>{b.przychod.toFixed(2)} zł</td>
+                                        </tr>
+                                    ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div style={styles.card}>
+                                <h3 style={{ marginTop: 0, marginBottom: "14px", fontSize: "16px", color: "#f59e0b" }}>
+                                    Wyniki sprzedaży zespołu
+                                </h3>
+                                <table style={styles.table}>
+                                    <thead>
+                                    <tr>
+                                        <th style={styles.th}>Pracownik</th>
+                                        <th style={styles.th}>Stanowisko</th>
+                                        <th style={styles.th}>Rachunki</th>
+                                        <th style={styles.th}>Suma sprzedaży</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {analityka.kelnerzy.map((k, idx) => (
+                                        <tr key={idx}>
+                                            <td style={{ ...styles.td, fontWeight: "600" }}>{k.kelner}</td>
+                                            <td style={styles.td}>{k.rola}</td>
+                                            <td style={styles.td}>{k.liczba_rachunkow}</td>
+                                            <td style={{ ...styles.td, color: "#34d399", fontWeight: "700" }}>{k.suma_sprzedazy.toFixed(2)} zł</td>
+                                        </tr>
+                                    ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div style={styles.card}>
+                            <h3 style={{ marginTop: 0, marginBottom: "14px", fontSize: "16px" }}>
+                                Historia zamkniętych rachunków ({historia.length})
+                            </h3>
+                            <div style={{ overflowX: "auto" }}>
+                                <table style={styles.table}>
+                                    <thead>
+                                    <tr>
+                                        <th style={styles.th}>Rachunek</th>
+                                        <th style={styles.th}>Strefa</th>
+                                        <th style={styles.th}>Stolik</th>
+                                        <th style={styles.th}>Gość</th>
+                                        <th style={styles.th}>Kelner</th>
+                                        <th style={styles.th}>Zamknięto</th>
+                                        <th style={styles.th}>Kwota</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {historia.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="7" style={{ ...styles.td, color: "#64748b", textAlign: "center", padding: "24px" }}>
+                                                Brak rozliczonych rachunków w historii.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        historia.map((h) => (
+                                            <tr key={h.id_zamowienia}>
+                                                <td style={{ ...styles.td, fontWeight: "700" }}>#{h.id_zamowienia}</td>
+                                                <td style={styles.td}>{h.strefa}</td>
+                                                <td style={styles.td}>Stolik {h.id_stolika}</td>
+                                                <td style={styles.td}>{h.klient}</td>
+                                                <td style={styles.td}>{h.kelner}</td>
+                                                <td style={styles.td}>
+                                                    {new Date(h.data_zamkniecia).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}
+                                                </td>
+                                                <td style={{ ...styles.td, color: "#34d399", fontWeight: "700" }}>
+                                                    {h.kwota_total.toFixed(2)} zł
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>

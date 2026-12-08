@@ -31,7 +31,22 @@ def handle_oracle_error(e):
         first_line = msg.splitlines()[0]
         clean_msg = first_line.split(": ", 1)[-1]
         raise HTTPException(status_code=400, detail=clean_msg)
+    if "ORA-00001" in msg:
+        raise HTTPException(status_code=400, detail="Taki login lub numer telefonu już istnieje w bazie.")
     raise HTTPException(status_code=500, detail=msg)
+
+
+class RegisterInput(BaseModel):
+    imie: str
+    nazwisko: str
+    rola: str
+    login: str
+    haslo: str
+
+
+class LoginInput(BaseModel):
+    login: str
+    haslo: str
 
 
 class RezerwacjaInput(BaseModel):
@@ -52,11 +67,105 @@ class DodajPozycjeInput(BaseModel):
     ilosc: int
 
 
+class DostawaInput(BaseModel):
+    skladnik_id: int
+    ilosc: float
+
+
+@app.post("/api/auth/register")
+def register_pracownik(dane: RegisterInput):
+    try:
+        przelozony = None if dane.rola == "MENEDZER" else 1
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO Pracownik (imie, nazwisko, rola, przelozony_id, login, haslo, na_zmianie)
+                    VALUES (:1, :2, :3, :4, :5, :6, 1)
+                    """,
+                    [dane.imie, dane.nazwisko, dane.rola, przelozony, dane.login, dane.haslo],
+                )
+            conn.commit()
+        return {"message": f"Konto pracownika ({dane.rola}) zostało utworzone."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
+
+
+@app.post("/api/auth/login")
+def login_pracownik(dane: LoginInput):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id_pracownika, imie, nazwisko, rola, login
+                FROM Pracownik
+                WHERE login = :1 AND haslo = :2
+                """,
+                [dane.login, dane.haslo],
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Nieprawidłowy login lub hasło.")
+            return {
+                "id_pracownika": row[0],
+                "imie": row[1],
+                "nazwisko": row[2],
+                "rola": row[3],
+                "login": row[4],
+            }
+
+
+@app.get("/api/team")
+def get_team():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT p.id_pracownika,
+                       p.imie,
+                       p.nazwisko,
+                       p.rola,
+                       p.login,
+                       p.na_zmianie,
+                       NVL(m.imie || ' ' || m.nazwisko, 'Zarząd / Brak') AS przelozony
+                FROM Pracownik p
+                LEFT JOIN Pracownik m ON p.przelozony_id = m.id_pracownika
+                ORDER BY p.na_zmianie DESC, p.id_pracownika ASC
+            """)
+            return [
+                {
+                    "id_pracownika": r[0],
+                    "imie": r[1],
+                    "nazwisko": r[2],
+                    "rola": r[3],
+                    "login": r[4],
+                    "na_zmianie": bool(r[5]),
+                    "przelozony": r[6],
+                }
+                for r in cur.fetchall()
+            ]
+
+
+@app.post("/api/team/{pracownik_id}/zmiana")
+def toggle_zmiana(pracownik_id: int):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE Pracownik
+                SET na_zmianie = CASE WHEN na_zmianie = 1 THEN 0 ELSE 1 END
+                WHERE id_pracownika = :1
+                """,
+                [pracownik_id],
+            )
+        conn.commit()
+    return {"message": "Status zmiany pracownika został zaktualizowany."}
+
+
 @app.get("/api/menu")
 def get_menu():
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id_pozycji, nazwa, cena, kategoria FROM Pozycja_Menu ORDER BY id_pozycji")
+            cur.execute("SELECT id_pozycji, nazwa, cena, kategoria FROM Pozycja_Menu ORDER BY kategoria, id_pozycji")
             return [
                 {"id_pozycji": r[0], "nazwa": r[1], "cena": float(r[2]), "kategoria": r[3]}
                 for r in cur.fetchall()
@@ -68,13 +177,24 @@ def get_stoliki():
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                SELECT st.id_stolika, s.nazwa, st.liczba_miejsc, st.status
+                SELECT st.id_stolika, s.nazwa, st.pojemnosc, st.status
                 FROM Stolik st
                 JOIN Strefa s ON st.strefa_id = s.id_strefy
                 ORDER BY st.id_stolika
             """)
             return [
                 {"id_stolika": r[0], "strefa": r[1], "liczba_miejsc": r[2], "status": r[3]}
+                for r in cur.fetchall()
+            ]
+
+
+@app.get("/api/klienci")
+def get_klienci():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id_klienta, imie, nazwisko, telefon FROM Klient ORDER BY id_klienta")
+            return [
+                {"id_klienta": r[0], "nazwa": f"{r[1]} {r[2]} ({r[3]})"}
                 for r in cur.fetchall()
             ]
 
@@ -121,11 +241,34 @@ def get_aktywne_zamowienia():
             ]
 
 
+@app.get("/api/zamowienia/{zamowienie_id}/pozycje")
+def get_zamowienie_pozycje(zamowienie_id: int):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT zi.id_pozycji_zamowienia, pm.nazwa, zi.ilosc, zi.cena_chwilowa, (zi.ilosc * zi.cena_chwilowa)
+                FROM Zamowienie_Item zi
+                JOIN Pozycja_Menu pm ON zi.pozycja_id = pm.id_pozycji
+                WHERE zi.zamowienie_id = :1
+                ORDER BY zi.id_pozycji_zamowienia
+            """, [zamowienie_id])
+            return [
+                {
+                    "id": r[0],
+                    "nazwa": r[1],
+                    "ilosc": r[2],
+                    "cena_chwilowa": float(r[3]),
+                    "wartosc": float(r[4]),
+                }
+                for r in cur.fetchall()
+            ]
+
+
 @app.get("/api/magazyn")
 def get_magazyn():
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT * FROM v_stan_magazynu ORDER BY id_skladnika")
+            cur.execute("SELECT * FROM v_stan_magazynu ORDER BY nazwa")
             return [
                 {
                     "id_skladnika": r[0],
@@ -138,6 +281,17 @@ def get_magazyn():
             ]
 
 
+@app.post("/api/magazyn/zamow")
+def zamow_dostawe(dane: DostawaInput):
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.callproc("pkg_gastro_flow.uzupelnij_magazyn", [dane.skladnik_id, dane.ilosc])
+        return {"message": "Dostawa przyjęta — stan magazynowy został zaktualizowany."}
+    except oracledb.DatabaseError as e:
+        handle_oracle_error(e)
+
+
 @app.post("/api/rezerwacje")
 def utworz_rezerwacje(dane: RezerwacjaInput):
     try:
@@ -147,7 +301,7 @@ def utworz_rezerwacje(dane: RezerwacjaInput):
                     "pkg_gastro_flow.utworz_rezerwacje",
                     [dane.stolik_id, dane.klient_id, dane.data_od, dane.data_do],
                 )
-        return {"message": "Rezerwacja zostala utworzona"}
+        return {"message": "Rezerwacja została utworzona."}
     except oracledb.DatabaseError as e:
         handle_oracle_error(e)
 
@@ -161,7 +315,7 @@ def otworz_zamowienie(dane: OtworzZamowienieInput):
                     "pkg_gastro_flow.otworz_zamowienie",
                     [dane.rezerwacja_id, dane.pracownik_id],
                 )
-        return {"message": "Zamowienie zostalo otwarte"}
+        return {"message": "Rachunek został otwarty przy stoliku."}
     except oracledb.DatabaseError as e:
         handle_oracle_error(e)
 
@@ -175,7 +329,7 @@ def dodaj_pozycje(dane: DodajPozycjeInput):
                     "pkg_gastro_flow.dodaj_pozycje",
                     [dane.zamowienie_id, dane.pozycja_id, dane.ilosc],
                 )
-        return {"message": "Pozycja zostala dodana do zamowienia"}
+        return {"message": "Pozycja dodana — składniki zdjęto ze stanu."}
     except oracledb.DatabaseError as e:
         handle_oracle_error(e)
 
@@ -186,7 +340,7 @@ def zamknij_zamowienie(zamowienie_id: int):
         with get_connection() as conn:
             with conn.cursor() as cur:
                 cur.callproc("pkg_gastro_flow.zamknij_zamowienie", [zamowienie_id])
-        return {"message": "Zamowienie zamkniete, stolik zwolniony"}
+        return {"message": "Zamówienie rozliczone, stolik zwolniony."}
     except oracledb.DatabaseError as e:
         handle_oracle_error(e)
 

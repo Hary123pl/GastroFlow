@@ -5,13 +5,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="99603069-cfb6-4dc7-8846-31682a1753a6" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/dataSources/a23c8423-c3b4-4580-ae05-58a87238fde3.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/a23c8423-c3b4-4580-ae05-58a87238fde3.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/dataSources/a23c8423-c3b4-4580-ae05-58a87238fde3/storage_v2/_src_/schema/GASTRO_ADMIN.aHCXCQ.zip" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/a23c8423-c3b4-4580-ae05-58a87238fde3/storage_v2/_src_/schema/GASTRO_ADMIN.aHCXCQ.zip" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/backend/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/database/init.sql" beforeDir="false" afterPath="$PROJECT_DIR$/database/init.sql" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/index.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/frontend/src/App.jsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.jsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -21,7 +19,6 @@
   </component>
   <component name="DatabaseLocalColorSettings">
     <colors>
-      <entry key="4240827d-300d-4029-933b-3bced3480f35" value="" />
       <entry key="a23c8423-c3b4-4580-ae05-58a87238fde3" value="" />
     </colors>
   </component>
@@ -37,23 +34,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.987997300003224" />
-      <entry key="MS500" value="5.805062507623311" />
-      <entry key="S2" value="15.434632767843784" />
-      <entry key="S5" value="24.838334470432525" />
-      <entry key="S10" value="30.362468837947674" />
-      <entry key="S30" value="35.16750056209642" />
-      <entry key="S60" value="36.562992227234815" />
-      <entry key="M2" value="38.10156619458692" />
-      <entry key="M5" value="48.57423068042021" />
-      <entry key="M10" value="72.81942896158479" />
-      <entry key="M15" value="92.99222326792702" />
-      <entry key="M30" value="127.71808043564688" />
-      <entry key="H1" value="153.9577291352343" />
-      <entry key="H2" value="170.20269651801243" />
-      <entry key="H4" value="179.25711860086665" />
-      <entry key="D1" value="187.32606972095894" />
-      <entry key="W1" value="188.75960845702315" />
+      <entry key="MS100" value="1.9929438201585319" />
+      <entry key="MS500" value="4.46854242009274" />
+      <entry key="S2" value="6.740653782990457" />
+      <entry key="S5" value="7.4587529679504145" />
+      <entry key="S10" value="7.787454673099857" />
+      <entry key="S30" value="8.312918176060903" />
+      <entry key="S60" value="8.600019210942552" />
+      <entry key="M2" value="9.180411614874338" />
+      <entry key="M5" value="19.1288587461615" />
+      <entry key="M10" value="49.28779430431688" />
+      <entry key="M15" value="79.20651105089529" />
+      <entry key="M30" value="145.29907889018156" />
+      <entry key="H1" value="210.18750072596876" />
+      <entry key="H2" value="257.6403461761316" />
+      <entry key="H4" value="286.6552242935003" />
+      <entry key="D1" value="314.1119380859884" />
+      <entry key="W1" value="319.15032879355823" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -75,23 +72,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.8712183606426989" />
-      <entry key="MS500" value="5.726342203997155" />
-      <entry key="S2" value="15.38192020521607" />
-      <entry key="S5" value="24.80455235605708" />
-      <entry key="S10" value="30.341866198432" />
-      <entry key="S30" value="35.15955996118073" />
-      <entry key="S60" value="36.55886620625929" />
-      <entry key="M2" value="38.09941430599449" />
-      <entry key="M5" value="48.57310664578" />
-      <entry key="M10" value="72.81843418489306" />
-      <entry key="M15" value="92.99123105485592" />
-      <entry key="M30" value="127.7172222747751" />
-      <entry key="H1" value="153.95713479047438" />
-      <entry key="H2" value="170.2023427165696" />
-      <entry key="H4" value="179.25692506775974" />
-      <entry key="D1" value="187.3260349127494" />
-      <entry key="W1" value="188.75960341849768" />
+      <entry key="MS100" value="1.8877027371186115" />
+      <entry key="MS500" value="4.409123533369988" />
+      <entry key="S2" value="6.714531090645253" />
+      <entry key="S5" value="7.446678073328766" />
+      <entry key="S10" value="7.780437592284952" />
+      <entry key="S30" value="8.309270876688682" />
+      <entry key="S60" value="8.597764302500073" />
+      <entry key="M2" value="9.179109613223416" />
+      <entry key="M5" value="19.12803422750904" />
+      <entry key="M10" value="49.286967436934816" />
+      <entry key="M15" value="79.20565917153375" />
+      <entry key="M30" value="145.29824397514616" />
+      <entry key="H1" value="210.18683477747854" />
+      <entry key="H2" value="257.63990995298497" />
+      <entry key="H4" value="286.65497239212266" />
+      <entry key="D1" value="314.1118905383497" />
+      <entry key="W1" value="319.15032185182184" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -103,30 +100,30 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "disable.download.node.interpreter.editor.notification": "true",
-    "git-widget-placeholder": "main",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "C:/Projekty/GastroFlow",
-    "list.type.of.created.stylesheet": "CSS",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "settings.editor.selected.configurable": "database.query.execution"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;disable.download.node.interpreter.editor.notification&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Projekty/GastroFlow&quot;,
+    &quot;list.type.of.created.stylesheet&quot;: &quot;CSS&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;database.query.execution&quot;
   },
-  "keyToStringList": {
-    "DatabaseDriversLRU": [
-      "oracle"
+  &quot;keyToStringList&quot;: {
+    &quot;DatabaseDriversLRU&quot;: [
+      &quot;oracle&quot;
     ]
   }
-}]]></component>
+}</component>
   <component name="RunManager">
     <configuration name="init.sql" type="DatabaseScript" editBeforeRun="true" nameIsGenerated="true">
       <script-file value="$PROJECT_DIR$/database/init.sql" />
